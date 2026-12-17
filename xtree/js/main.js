@@ -1901,7 +1901,7 @@ $('btnClosePoster').addEventListener('click', () => {
 
 /* ---- 制造全新树：部署提示词 ----
  * GitHub 仓库地址为占位符：项目完工把 xtree 推上公开仓库后，替换 DEPLOY_REPO_URL 即可。 */
-const DEPLOY_REPO_URL = '<GITHUB_REPO_URL：项目完工后替换为公开仓库地址，例如 https://github.com/你的用户名/xtree-christmas>';
+const DEPLOY_REPO_URL = 'https://github.com/Ye-czwk/xtree-christmas';
 const DEPLOY_PROMPT_TEXT = [
   '请帮我部署一棵属于我自己的圣诞树网站（同款模板：纯静态网页 + WorkBuddy 云数据库）。',
   '',
