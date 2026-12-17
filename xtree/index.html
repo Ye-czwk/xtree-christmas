@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#04060f">
+<title>来给我的圣诞树挂个祝福吧</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<link rel="stylesheet" href="css/style.css?v=72">
+</head>
+<body>
+
+<div id="stage">
+  <div id="frame">
+    <div id="bg"></div>
+    <div id="backdrop"></div>
+    <canvas id="gl"></canvas>
+
+    <!-- 照片层：由 JS 投影到装饰物位置 -->
+    <div id="photos"></div>
+
+    <!-- 手势识别：视频只采集不显示（不做预览小窗，识别结果用形态变化 + toast 反馈） -->
+    <video id="cam" playsinline muted autoplay hidden></video>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div id="brand">
+        <span class="dot"></span><span id="brandName">圣诞树</span>
+      </div>
+
+      <!-- 手势识别指示：圣诞手套（AI 绘制：张开 / 握拳 / 未识别压灰），抽象图形不显示摄像头画面 -->
+      <div id="gestureHud" class="is-off" aria-hidden="true">
+        <img class="gh-open" src="assets/gh-open.png?v=71" alt="" draggable="false">
+        <img class="gh-fist" src="assets/gh-fist.png?v=71" alt="" draggable="false">
+      </div>
+
+      <button id="btnSkip" class="ghost">跳过</button>
+
+      <div id="fps">-- FPS</div>
+
+      <div id="hint">
+        <span id="hintText"></span>
+      </div>
+
+      <div id="actions">
+        <button id="btnBackMain" class="pill gold is-hidden">回主树 · 种一棵自己的</button>
+        <button id="btnUpload" class="pill">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>上传照片</span>
+        </button>
+        <button id="btnPoster" class="pill gold">生成我的树海报</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 竖屏遮罩（全屏，不能只在 16:9 画幅内） -->
+  <div id="rotate" class="overlay">
+    <div class="rot-icon">
+      <svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true">
+        <rect x="20" y="6" width="24" height="42" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/>
+        <circle cx="32" cy="42" r="1.8" fill="currentColor"/>
+        <path d="M50 34a18 18 0 01-9 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M41 49l-1-6 6 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <p class="rot-title">请将手机横置观看</p>
+    <p class="rot-sub">这棵树是横着长的</p>
+    <button id="btnLockLand" class="rot-lock">一键横屏（全屏锁定）</button>
+  </div>
+</div>
+
+<!-- 上传弹层 -->
+<div id="uploadSheet" class="sheet">
+  <div class="sheet-card">
+    <h2>挂一张照片上去</h2>
+    <p class="sheet-note">照片需经主人确认后才会显示在树上，未通过将被删除。如需快速通过，可直接联系种树者。</p>
+    <label class="file-drop" for="fileInput">
+      <span class="file-icon">＋</span>
+      <span>选择一张照片</span>
+      <small>建议方形，风景 / 人像 / 小动物都行</small>
+    </label>
+    <input id="fileInput" type="file" accept="image/jpeg,image/png" hidden>
+    <input id="uploaderName" class="sheet-input" type="text" maxlength="20" placeholder="你的名字（可选）">
+    <input id="uploadMsg" class="sheet-input" type="text" maxlength="60" placeholder="想说的祝福（可选）">
+    <p id="uploadState" class="sheet-state"></p>
+    <button id="btnSubmitUpload" class="pill gold wide" hidden>提交审核</button>
+    <button id="btnCloseUpload" class="pill wide">关闭</button>
+  </div>
+</div>
+
+<!-- 海报弹层：选图 + 树名 → 确定后生成海报（二维码指向这棵子树） -->
+<div id="posterSheet" class="sheet">
+  <div class="sheet-card poster-card">
+    <h2>生成我的树海报</h2>
+    <label class="field">
+      <span>给这棵树起个名字（必填）</span>
+      <input id="treeNameInput" type="text" maxlength="12" autocomplete="off" placeholder="例如：小明的圣诞树">
+    </label>
+    <label class="field">
+      <span>海报标题（可编辑）</span>
+      <input id="posterTitle" type="text" autocomplete="off">
+    </label>
+    <div class="pick-wrap">
+      <p class="pick-title">从图库选最多 6 张挂到你的树上（点一下切换）</p>
+      <div id="pickRow" class="pick-row"></div>
+    </div>
+    <p id="posterState" class="sheet-state"></p>
+    <button id="btnMakePoster" class="pill gold wide">确定图片，生成海报</button>
+    <div id="posterBox" class="poster-box" hidden></div>
+    <div class="row">
+      <button id="btnClosePoster" class="pill ghost-pill">关闭</button>
+      <button id="btnSavePoster" class="pill gold" disabled>保存图片</button>
+    </div>
+    <p class="sheet-state">手机端也可长按上方图片保存</p>
+    <button id="btnNewTree" class="pill ghost-pill wide">想要一棵完全属于你自己的树？点这里</button>
+  </div>
+</div>
+
+<!-- 制造全新树：部署提示词弹层 -->
+<div id="deploySheet" class="sheet">
+  <div class="sheet-card">
+    <h2>种一棵完全属于你的树</h2>
+    <p class="sheet-note">把下面这段提示词完整复制，发给 WorkBuddy（或能操作文件、发布网页的 AI），它就会照着把同款圣诞树部署成你自己的一棵新树：独立链接、独立二维码、独立照片审核后台。</p>
+    <textarea id="deployPrompt" class="deploy-text" readonly></textarea>
+    <button id="btnCopyPrompt" class="pill gold wide">复制提示词</button>
+    <button id="btnCloseDeploy" class="pill wide">关闭</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script src="vendor/qrcode.js?v=59" defer></script>
+<script src="photo-store.js?v=75" defer></script>
+<script type="module" src="js/main.js?v=74"></script>
+</body>
+</html>

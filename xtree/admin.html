@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>圣诞树 · 照片审核</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    min-height:100vh;background:#0a0f24;color:#e8eeff;
+    font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;flex-direction:column;align-items:center;padding:24px 16px 60px;
+  }
+  h1{font-size:20px;font-weight:600;margin-bottom:4px;}
+  .sub{color:rgba(232,238,255,.5);font-size:12px;margin-bottom:20px;}
+  /* 口令门 */
+  #gate{margin-top:18vh;text-align:center;}
+  #gate input{
+    width:220px;padding:11px 14px;border-radius:10px;margin-top:14px;
+    border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);
+    color:#fff;font-size:16px;text-align:center;letter-spacing:.3em;
+  }
+  #gate button{
+    display:block;margin:14px auto 0;padding:10px 34px;border-radius:999px;border:none;
+    background:#3b6fb5;color:#fff;font-size:15px;cursor:pointer;
+  }
+  #gateErr{color:#ff9a8a;font-size:13px;margin-top:10px;min-height:1.5em;}
+  /* 面板 */
+  #panel{width:100%;max-width:760px;display:none;}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+  .stats span{
+    padding:6px 14px;border-radius:999px;font-size:13px;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+  }
+  .stats b{color:#ffd982;font-weight:600;}
+  .card{
+    display:flex;gap:14px;padding:14px;border-radius:14px;margin-bottom:12px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);
+  }
+  .card img{
+    width:96px;height:96px;object-fit:cover;border-radius:10px;flex:none;
+    border:1px solid rgba(255,255,255,.15);
+  }
+  .info{flex:1;min-width:0;display:flex;flex-direction:column;}
+  .meta{font-size:13px;color:rgba(232,238,255,.75);}
+  .meta .msg{color:#ffd982;}
+  .tag{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11px;margin-left:6px;}
+  .tag.pending{background:rgba(255,180,60,.18);color:#ffb43c;}
+  .tag.approved{background:rgba(70,201,138,.18);color:#46c98a;}
+  .tag.rejected{background:rgba(255,90,90,.16);color:#ff8a8a;}
+  .acts{margin-top:auto;display:flex;gap:8px;padding-top:10px;}
+  .acts button{
+    padding:7px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.2);
+    background:rgba(255,255,255,.08);color:#e8eeff;font-size:13px;cursor:pointer;
+  }
+  .acts button.ok{background:rgba(70,201,138,.2);border-color:rgba(70,201,138,.4);}
+  .acts button.no{background:rgba(255,90,90,.14);border-color:rgba(255,90,90,.35);}
+  .empty{text-align:center;color:rgba(232,238,255,.4);padding:40px 0;}
+  .hint{font-size:12px;color:rgba(232,238,255,.4);margin-top:26px;line-height:1.8;}
+  /* 管理员批量导入 */
+  #importBox{
+    padding:14px;border-radius:14px;margin-bottom:16px;
+    background:rgba(255,217,130,.06);border:1px dashed rgba(255,217,130,.35);
+  }
+  #importBox .imp-title{font-size:14px;font-weight:600;color:#ffd982;margin-bottom:4px;}
+  #importBox .imp-note{font-size:12px;color:rgba(232,238,255,.55);margin-bottom:10px;}
+  #importBox .imp-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  #importFiles{font-size:13px;color:rgba(232,238,255,.7);}
+  #btnImport{
+    padding:8px 20px;border-radius:999px;border:none;cursor:pointer;
+    background:#b58a2e;color:#fff;font-size:14px;
+  }
+  #btnImport:disabled{opacity:.5;cursor:not-allowed;}
+  #importState{font-size:13px;color:rgba(232,238,255,.75);width:100%;min-height:1.4em;}
+</style>
+</head>
+<body>
+  <!-- 口令门：SHA-256 校验，口令不落明文 -->
+  <div id="gate">
+    <h1>🔒 照片审核</h1>
+    <p class="sub">仅种树者使用</p>
+    <input id="pass" type="password" placeholder="口令" autofocus>
+    <button id="btnGate">进入</button>
+    <div id="gateErr"></div>
+  </div>
+
+  <div id="panel">
+    <h1>🎄 照片审核</h1>
+    <p class="sub">通过后，访客刷新页面即可看到照片挂上树</p>
+    <div class="stats" id="stats"></div>
+    <div id="importBox">
+      <div class="imp-title">📥 管理员批量导入</div>
+      <div class="imp-note">多选照片 → 压缩后<b>直接上树</b>（免审核）。走云端照片通道，访客可扫码引用，不会混入内置素材。</div>
+      <div class="imp-row">
+        <input id="importFiles" type="file" accept="image/*" multiple>
+        <button id="btnImport">开始导入</button>
+        <div id="importState"></div>
+      </div>
+    </div>
+    <div id="list"></div>
+    <p class="hint">
+      说明：数据已存<b>云端</b>，所有设备通用；审核通过后，任何人刷新树页面都能看到。
+      照片以压缩 dataURL 直接存云数据库（单张 200~350KB），无需对象存储。<br>
+      管理口令是界面级保护；上传本身免登录，恶意刷量请通过删除处理。
+    </p>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script src="photo-store.js?v=75"></script>
+<script>
+  const PASS_HASH = 'c9baff40c0fa3a83b7ddbbf7e202dd2d9a4fbbea4ddf8e60fb22a7d2f7f17bda';
+  const $ = id => document.getElementById(id);
+
+  async function sha256(s) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function tryUnlock() {
+    sha256($('pass').value).then(h => {
+      if (h === PASS_HASH) {
+        sessionStorage.setItem('xtreeAdmin', '1');
+        unlock();
+      } else {
+        $('gateErr').textContent = '口令不对';
+        $('pass').value = '';
+      }
+    });
+  }
+  $('btnGate').addEventListener('click', tryUnlock);
+  $('pass').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
+
+  function unlock() {
+    $('gate').style.display = 'none';
+    $('panel').style.display = 'block';
+    render();
+  }
+
+  function fmtTs(ts) {
+    const d = new Date(ts);
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getMonth() + 1}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  function render() {
+    $('list').innerHTML = '<div class="empty">正在从云端读取…</div>';
+    XTreePhotoStore.list().then(items => {
+      const pend = items.filter(p => p.status === 'pending').length;
+      const ok = items.filter(p => p.status === 'approved').length;
+      const rj = items.length - pend - ok;
+      $('stats').innerHTML =
+        `待审 <b>${pend}</b> &nbsp;已上树 <b>${ok}</b> &nbsp;已拒绝 <b>${rj}</b> &nbsp;共 <b>${items.length}</b> 条`;
+
+      if (!items.length) { $('list').innerHTML = '<div class="empty">还没有照片提交记录</div>'; return; }
+
+      $('list').innerHTML = '';
+      items.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const tag = `<span class="tag ${p.status}">${p.status === 'pending' ? '待审' : p.status === 'approved' ? '已上树' : '已拒绝'}</span>`;
+        card.innerHTML = `
+          <img src="${p.dataUrl}" alt="">
+          <div class="info">
+            <div class="meta">${p.uploader ? '来自 <b>' + p.uploader + '</b> · ' : ''}${fmtTs(p.ts)}${tag}</div>
+            ${p.message ? `<div class="meta msg">“${p.message}”</div>` : ''}
+            <div class="acts">
+              ${p.status !== 'approved' ? `<button class="ok" data-a="approve" data-id="${p.id}">通过</button>` : ''}
+              ${p.status === 'pending' ? `<button class="no" data-a="reject" data-id="${p.id}">拒绝</button>` : ''}
+              ${p.status === 'approved' ? `<button data-a="revoke" data-id="${p.id}">撤下</button>` : ''}
+              <button class="no" data-a="del" data-id="${p.id}">删除</button>
+            </div>
+          </div>`;
+        $('list').appendChild(card);
+      });
+    }).catch(err => {
+      $('list').innerHTML = '<div class="empty">读取失败：' + (err && err.message || '网络异常') + '<br>请刷新重试</div>';
+    });
+  }
+
+  $('list').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-a]');
+    if (!btn) return;
+    const { a, id } = btn.dataset;
+    btn.disabled = true;
+    let p;
+    if (a === 'approve') p = XTreePhotoStore.setStatus(id, 'approved');
+    else if (a === 'reject') p = XTreePhotoStore.setStatus(id, 'rejected');
+    else if (a === 'revoke') p = XTreePhotoStore.setStatus(id, 'pending');
+    else if (a === 'del') {
+      if (!confirm('删除这条记录？云端不可恢复。')) { render(); return; }
+      p = XTreePhotoStore.remove(id);
+    }
+    p.then(render).catch(err => { alert('操作失败：' + (err && err.message || '网络异常')); render(); });
+  });
+
+  /* ---- 管理员批量导入：压缩(≤1080px JPEG0.82，与访客上传同规格) → 直插 approved ---- */
+  const IMPORT_BATCH_MAX = 20;
+
+  function compressFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!/^image\//.test(file.type)) { reject(new Error('不是图片文件')); return; }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const MAXP = 1080;
+          const scale = Math.min(1, MAXP / Math.max(img.naturalWidth, img.naturalHeight));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL('image/jpeg', 0.82));
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
+      img.src = url;
+    });
+  }
+
+  $('btnImport').addEventListener('click', async () => {
+    const files = Array.from($('importFiles').files || []).slice(0, IMPORT_BATCH_MAX);
+    if (!files.length) { $('importState').textContent = '请先选择照片'; return; }
+    if (($('importFiles').files || []).length > IMPORT_BATCH_MAX) {
+      $('importState').textContent = `单批最多 ${IMPORT_BATCH_MAX} 张，已截取前 ${IMPORT_BATCH_MAX} 张`;
+    }
+    $('btnImport').disabled = true;
+    let ok = 0, fail = 0;
+    for (let i = 0; i < files.length; i++) {
+      $('importState').textContent = `导入中 ${i + 1}/${files.length}（成功 ${ok} · 失败 ${fail}）…`;
+      try {
+        const dataUrl = await compressFile(files[i]);
+        await XTreePhotoStore.insertPhoto(dataUrl, '管理员导入', '', 'approved');
+        ok++;
+      } catch (e) { fail++; }
+    }
+    $('importState').textContent = `完成：成功 ${ok} 张，失败 ${fail} 张` + (fail ? '（失败多为网络问题，可重试那几张）' : '');
+    $('btnImport').disabled = false;
+    $('importFiles').value = '';
+    if (ok) render();
+  });
+
+  if (sessionStorage.getItem('xtreeAdmin') === '1') unlock();
+</script>
+</body>
+</html>

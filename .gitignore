@@ -1,0 +1,7 @@
+# 素材照片不上库（部署者自备 photo1~10.jpg）
+xtree/assets/photos/*.jpg
+xtree/assets/photos/*.png
+
+# 系统文件
+Thumbs.db
+.DS_Store
