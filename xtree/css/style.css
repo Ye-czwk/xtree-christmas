@@ -148,6 +148,26 @@ body:not(.intro) #btnSkip{opacity:0;pointer-events:none;}
 #btnSkip:hover{color:var(--snow);border-color:rgba(230,239,255,.4);}
 #btnSkip.is-off{opacity:0;pointer-events:none;}
 
+/* 背景音乐开关（v81）：右上角、跳过按钮正下方（top 错开不重合），intro 期间隐藏 */
+#musicBtn{
+  position:absolute;right:3%;top:calc(6% + 3.4em);
+  width:2.6em;height:2.6em;border-radius:50%;
+  border:1px solid var(--line);
+  background:var(--glass);
+  color:var(--mute);
+  display:flex;align-items:center;justify-content:center;
+  backdrop-filter:blur(8px);
+  cursor:pointer;
+  transition:color .2s, border-color .2s;
+}
+#musicBtn:hover{color:var(--snow);border-color:rgba(230,239,255,.4);}
+#musicBtn .mute-line{display:none;}
+#musicBtn:not(.is-playing) .mute-line{display:block;}   /* 未播放 = 斜杠静音图标 */
+#musicBtn.is-playing{color:#ffd98a;border-color:rgba(255,217,138,.45);}
+#musicBtn.is-playing svg{animation:bgmspin 3.2s linear infinite;}
+@keyframes bgmspin{to{transform:rotate(360deg);}}
+body.intro #musicBtn{opacity:0;pointer-events:none;}
+
 #fps{
   position:absolute;left:3.2%;bottom:5%;
   font-size:clamp(9px,.95vh,11px);
@@ -373,6 +393,23 @@ body.fl .poster-box canvas{max-height:40vw;}
 }
 body.fl .deploy-text{height:40vw;}
 .poster-box canvas{width:auto;max-width:100%;max-height:58vh;border-radius:9px;display:block;}
+/* 海报以 <img> 展示（canvas→dataURL，微信长按可保存），点击放大 */
+.poster-box .poster-img{width:auto;max-width:100%;max-height:58vh;border-radius:9px;display:block;cursor:zoom-in;}
+body.fl .poster-box .poster-img{max-height:40vw;}
+/* 海报放大层：全屏黑底，长按保存 / 截屏 */
+#posterZoom{
+  position:fixed;inset:0;z-index:999;
+  background:rgba(2,5,14,.93);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:4vh 4vw;opacity:0;transition:opacity .2s ease;
+}
+#posterZoom.is-on{opacity:1;}
+#posterZoom[hidden]{display:none;}   /* display:flex 会压过 hidden 的 UA 样式，不补这行=透明全屏层永远挡点击（v64/v76 同坑） */
+#posterZoom img{
+  max-width:92vw;max-height:82vh;border-radius:10px;object-fit:contain;
+  box-shadow:0 14px 60px -12px rgba(0,0,0,.85);
+}
+#posterZoom .zoom-tip{font-size:12px;color:rgba(242,246,255,.6);text-align:center;line-height:1.7;}
 .row{display:flex;gap:.7em;margin-top:1.1em;}
 .row .pill{flex:1;justify-content:center;}
 

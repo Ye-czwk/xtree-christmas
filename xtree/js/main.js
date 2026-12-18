@@ -107,7 +107,7 @@ try {
   throw err;   // 没有渲染器无法继续，但错误原因已亮给用户
 }
 renderer.setClearColor(0x000000, 0);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));   // v79: 1.5→2，手机高DPI屏粒子更细腻（星云形态马赛克感根因就是缓冲分辨率不足）
 
 const scene = new THREE.Scene();
 scene.fog = null;               // §7.6 关雾，否则发灰
@@ -1297,6 +1297,28 @@ $('btnSkip').addEventListener('click', () => {
   finishIntro();
 });
 
+/* —— 背景音乐（v81）：音乐盒版 Jingle Bells（公有领域旋律，程序合成）。
+ * 浏览器禁止自动播放带声音频：首次触摸页面任意处即起播（轻音量循环）；
+ * 右上角按钮手动开关。点按钮的首次交互不触发全局起播，由按钮自己接管。 */
+const bgm = $('bgm'), musicBtn = $('musicBtn');
+function bgmSync() { musicBtn.classList.toggle('is-playing', !bgm.paused && !bgm.ended); }
+function bgmStart() {
+  bgm.volume = 0.35;
+  bgm.play().then(bgmSync).catch(bgmSync);   // 极端环境下被拒也不打断主功能
+}
+document.addEventListener('pointerdown', function onFirstTouch(e) {
+  if (e.target && e.target.closest && e.target.closest('#musicBtn')) return;
+  document.removeEventListener('pointerdown', onFirstTouch);
+  bgmStart();
+});
+musicBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (bgm.paused) bgmStart(); else { bgm.pause(); bgmSync(); }
+});
+bgm.addEventListener('play', bgmSync);
+bgm.addEventListener('pause', bgmSync);
+bgm.addEventListener('ended', bgmSync);   // loop=true 理论不触发，兜底
+
 /* ------------------------------------------------------------
  * 12. 图库 / 照片（子树 C 方案：一棵子树 = 一条 URL = 图库组合 + 树名）
  *   图库 token：s1~s10 = 内置素材，u<id> = 云端审核通过的照片
@@ -1819,7 +1841,14 @@ async function renderPosterFlow() {
       return;
     }
     box.innerHTML = '';
-    box.appendChild(cv);
+    // 微信内置浏览器长按 canvas 无保存菜单 → 转 dataURL 塞进真 <img>，长按即可保存
+    const dataUrl = cv.toDataURL('image/jpeg', 0.92);
+    const img = document.createElement('img');
+    img.className = 'poster-img';
+    img.src = dataUrl;
+    img.alt = '圣诞树海报';
+    img.addEventListener('click', () => openPosterZoom(dataUrl));
+    box.appendChild(img);
     box.hidden = false;
     posterCanvas = cv;
     $('btnSavePoster').disabled = false;
@@ -1881,8 +1910,28 @@ $('treeNameInput').addEventListener('input', () => {
   titleTimer = setTimeout(refreshPoster, 420);
 });
 
+/* ---- 海报放大层：微信内 a[download] 失效，长按 <img dataURL> 保存 / 直接截屏 ---- */
+const IS_WECHAT = /MicroMessenger/i.test(navigator.userAgent);
+
+function openPosterZoom(dataUrl) {
+  $('posterZoomImg').src = dataUrl;
+  const z = $('posterZoom');
+  z.hidden = false;
+  requestAnimationFrame(() => z.classList.add('is-on'));
+}
+$('posterZoom').addEventListener('click', () => {
+  const z = $('posterZoom');
+  z.classList.remove('is-on');
+  setTimeout(() => { z.hidden = true; $('posterZoomImg').src = ''; }, 220);
+});
+
 $('btnSavePoster').addEventListener('click', () => {
   if (!posterCanvas) return;
+  if (IS_WECHAT) {
+    openPosterZoom(posterCanvas.toDataURL('image/jpeg', 0.92));
+    toast('长按图片可保存到相册，不方便就截屏', 3200);
+    return;
+  }
   posterCanvas.toBlob(blob => {
     if (!blob) { toast('保存失败，试试长按图片'); return; }
     const a = document.createElement('a');
@@ -2054,24 +2103,38 @@ const clock = new THREE.Clock();
 let fpsFrames = 0, fpsTime = 0, fpsShown = 0;
 const fpsEl = $('fps');
 
-/* 动态渲染分辨率：弱核显/高分屏跑不满 60 帧时自动降 pixelRatio，帧率优先。
- * 手机视口小一般满帧不触发；连续 2 秒低于 42 帧才降一级，只降不升避免来回抖动；
- * 开场动画 12 秒内不介入（入场本来就重，不代表平时跑不动）。 */
-const DPR_STEPS = [1.5, 1.25, 1.0, 0.8];
-let dprLevel = 0, lowStreak = 0, dprWarm = 24;   // 每 0.5s 评估一次 → 24 次为 12s
+/* 动态渲染分辨率：双向自适应——跑不满 42 帧自动降，稳定 52+ 帧逐步升回，帧率与清晰度兼顾。
+ * 降阈值 42 / 升阈值 52 之间留 10fps 滞回带，避免来回抖动；开场 12 秒不介入（入场本来就重）。 */
+const DPR_STEPS = [2.0, 1.5, 1.25, 1.0, 0.8];
+let dprLevel = 0, lowStreak = 0, hiStreak = 0, dprWarm = 24;   // 每 0.5s 评估一次 → 24 次为 12s
+function applyDpr() {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_STEPS[dprLevel]));
+  console.log('[perf] 渲染分辨率调整为 ' + DPR_STEPS[dprLevel] + 'x');
+}
 function adaptDpr() {
   if (dprWarm > 0) { dprWarm--; return; }
   if (fpsShown < 42 && dprLevel < DPR_STEPS.length - 1) {
-    if (++lowStreak >= 4) {
-      dprLevel++;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_STEPS[dprLevel]));
-      lowStreak = 0;
-      console.log('[perf] 帧率不足，渲染分辨率降至 ' + DPR_STEPS[dprLevel] + 'x');
+    hiStreak = 0;
+    if (++lowStreak >= 4) {           // 连续 2s 低帧 → 降一级
+      dprLevel++; applyDpr(); lowStreak = 0;
+    }
+  } else if (fpsShown >= 52 && dprLevel > 0) {
+    lowStreak = 0;
+    if (++hiStreak >= 16) {           // 连续 8s 高帧 → 升一级（换清晰度）
+      dprLevel--; applyDpr(); hiStreak = 0;
     }
   } else {
-    lowStreak = 0;
+    lowStreak = 0; hiStreak = 0;
   }
 }
+
+/* 回前台：重置统计窗口 + 给 3 秒缓冲，避免恢复瞬间的脏数据参与降/升档判定 */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    fpsFrames = 0; fpsTime = 0;
+    dprWarm = Math.max(dprWarm, 6);
+  }
+});
 
 function finishIntro() {
   S.phase = 'ready';
@@ -2188,7 +2251,10 @@ function tick() {
   // —— FPS（统计实际绘制帧）
   fpsFrames++;
   fpsTime += dt;
-  if (fpsTime >= 0.5) {
+  if (dt > 0.25) {
+    // 切后台/锁屏回来的巨型 dt 会把窗口 FPS 算成 0，误触降档（v79 偶发马赛克的根因）——脏帧直接丢弃
+    fpsFrames = 0; fpsTime = 0;
+  } else if (fpsTime >= 0.5) {
     fpsShown = Math.round(fpsFrames / fpsTime);
     fpsEl.textContent = fpsShown + ' FPS';
     fpsFrames = 0; fpsTime = 0;
