@@ -58,3 +58,6 @@ create policy "photos_anon_delete" on public.photos for delete to anon, authenti
 
 - 上传免登录，照片先审后上树；RLS 允许 anon 写入（界面级口令保护），如需强安全请接登录模块收紧策略。
 - 内置素材照片不在仓库中（隐私），部署者自备。
+
+## 素材版权
+- 背景音乐 `assets/jingle-bells-full.mp3`：Kevin MacLeod - Jingle Bells (120bpm)，CC BY 3.0 许可（https://creativecommons.org/licenses/by/3.0/），来源 incompetech.com；旋律本体为 1857 年公有领域曲（James Pierpont）。使用时请保留此署名。

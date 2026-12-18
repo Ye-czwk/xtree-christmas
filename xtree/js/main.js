@@ -1303,7 +1303,7 @@ $('btnSkip').addEventListener('click', () => {
 const bgm = $('bgm'), musicBtn = $('musicBtn');
 function bgmSync() { musicBtn.classList.toggle('is-playing', !bgm.paused && !bgm.ended); }
 function bgmStart() {
-  bgm.volume = 0.35;
+  bgm.volume = 0.3;   // 真录音母带电平高，比合成版调低一档
   bgm.play().then(bgmSync).catch(bgmSync);   // 极端环境下被拒也不打断主功能
 }
 document.addEventListener('pointerdown', function onFirstTouch(e) {
