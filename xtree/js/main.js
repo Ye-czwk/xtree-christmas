@@ -1053,7 +1053,7 @@ const S = {
   t: 0,                // 入场计时
   morph: 0,            // 0 树 / 1 云
   morphTarget: 0,
-  az: 0,               // 相机方位角
+  az: 0,               // 相机方位角：恒为 0（相机钉死在世界坐标，拖拽改转 S.spin），仅保留给星星朝向补偿
   spin: 0,             // 粒子云自转
   accel: 0,
   accelTarget: 0,
@@ -1224,7 +1224,9 @@ function onMove(e) {
     if (dragMoved > 6) {
       clearTimeout(longPressTimer);
       S.accelTarget = 0;
-      S.az -= dx * 0.006;
+      // 拖拽转树、不转相机：相机一旦绕转，世界坐标里的光环/落雪/地影在画面上会跟着歪。
+      // 直接把增量加到树自转角上（方向和旧版相机环绕的视觉效果一致：往右拖、树正面往右走）。
+      S.spin += dx * 0.006;
     }
   } else if (pointers.size === 2 && pinchArmed) {
     const [a, b] = [...pointers.values()];
@@ -1714,7 +1716,7 @@ function renderPosterCanvas(title, qrText, qrCap, bottomName) {
   starMesh.visible = true;
   starMesh.material.opacity = 1;
   starGlow.material.opacity = 0.85;
-  starWrap.rotation.set(0, S.az, 0);
+  starWrap.rotation.set(0, -treeGroup.rotation.y, 0);   // 星是 treeGroup 子节点，要减掉树自转才正对镜头
   starWrap.scale.setScalar(1);
   trunkGroup.visible = true;
   trunkMat.opacity = 1;
