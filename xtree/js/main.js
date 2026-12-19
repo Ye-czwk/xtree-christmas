@@ -2430,8 +2430,8 @@ function analyzeGesture(lms) {
   else { GESTURE.gesture = gest; GESTURE.stable = 0; refreshGestureHud(); return; }
   // 连续 4 帧确认；入场动画期间不响应；已在目标形态不响应
   if (GESTURE.stable === 4 && S.phase === 'ready') {
-    if (gest === 'open' && S.morphTarget < 0.5) { setMorph(1); toast('✋ 星云散开', 1400); }
-    else if (gest === 'fist' && S.morphTarget > 0.5) { setMorph(0); toast('✊ 星云归树', 1400); }
+    if (gest === 'open' && S.morphTarget < 0.5) setMorph(1);
+    else if (gest === 'fist' && S.morphTarget > 0.5) setMorph(0);
   }
   refreshGestureHud();
 }
