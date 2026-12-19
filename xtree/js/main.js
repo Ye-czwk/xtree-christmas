@@ -977,7 +977,7 @@ function buildGifts() {
     g.position.set(x, size * 0.41, z);
     g.rotation.y = Math.random() * Math.PI;
     g.scale.setScalar(0.001);
-    treeGroup.add(g);
+    scene.add(g);   // 世界坐标固定：礼物摆在雪地上，树自转时礼盒不跟着绕（和地面光环/落雪同理）
     gifts.push(g);
   });
 }
