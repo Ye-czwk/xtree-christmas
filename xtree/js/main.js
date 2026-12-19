@@ -61,7 +61,7 @@ const CAM = {
   xBias: -0.10, yBias: -0.050,          // 树形态：树在画面 55% 的构图偏移
   xBiasCloud: -0.02, yBiasCloud: -0.01, // 云形态：收回近中央（云球大，偏太多会出画）
 };
-const INTRO_DUR = 13;
+const INTRO_DUR = 7;
 
 /* ------------------------------------------------------------
  * 1. 工具
@@ -1096,57 +1096,57 @@ function resetStarCurve() {
   starCurve = new THREE.QuadraticBezierCurve3(start, mid, top);
 }
 
-// 从起飞到收尾是一条连续的缓出曲线，11s 时正好 6π（回到正面，切换无跳变）
+// 从起飞到收尾是一条连续的缓出曲线，6.0s 时正好 6π（回到正面，切换无跳变）
 function introSpin(t) {
-  const u = clamp((t - 1.4) / 9.6, 0, 1);
+  const u = clamp((t - 0.7) / 5.3, 0, 1);
   return Math.PI * 6 * (1 - Math.pow(1 - u, 3));
 }
 
 function updateIntro(t) {
-  // —— 背景亮起 0~1.5s
-  bgEl.style.opacity = smoothstep(0, 1.5, t).toFixed(3);
+  // —— 背景亮起 0~0.8s
+  bgEl.style.opacity = smoothstep(0, 0.8, t).toFixed(3);
 
-  // —— 镜头轻微推进，11.5s 前回到 14
-  if (t < 11.5) {
-    const e = easeInOutCubic(clamp(t / 2.4, 0, 1));
+  // —— 镜头轻微推进，6.5s 前回到 14
+  if (t < 6.5) {
+    const e = easeInOutCubic(clamp(t / 1.4, 0, 1));
     camDist = lerp(15.2, CAM.distTree, e);
   } else {
     camDist = CAM.distTree;
   }
 
-  // —— 星 1.5~3s 飞向树顶
+  // —— 星 0.8~1.8s 飞向树顶
   if (!starCurve) resetStarCurve();
-  if (t < 1.45) {
+  if (t < 0.75) {
     starWrap.scale.setScalar(0.001);
-  } else if (t < 3.0) {
-    const e = easeInOutCubic(clamp((t - 1.5) / 1.5, 0, 1));
+  } else if (t < 1.8) {
+    const e = easeInOutCubic(clamp((t - 0.8) / 1.0, 0, 1));
     starWrap.position.copy(starCurve.getPoint(e));
     starWrap.scale.setScalar(lerp(0.3, 1, smoothstep(0, 0.35, e)));
     starWrap.rotation.set(0, S.az + introSpin(t), 0);   // 飞行时已经在慢慢转
     starGlow.material.opacity = 0.55 + 0.45 * e;
   } else {
-    // —— 3s 起持续自转，边转边撒；转速缓降，到 11s 正好停回正面（整 3 圈，收尾无跳变）
+    // —— 1.8s 起持续自转，边转边撒；转速缓降，到 6s 正好停回正面（整 3 圈，收尾无跳变）
     if (!starLanded) {
       starLanded = true;
       treeGroup.add(starWrap);
       starWrap.position.set(0, STAR_LOCAL_Y, 0);
     }
-    const u = clamp((t - 3.0) / 8.0, 0, 1);
+    const u = clamp((t - 1.8) / 4.2, 0, 1);
     starWrap.rotation.set(0, S.az + introSpin(t), 0);
     starWrap.scale.setScalar(1 + 0.07 * Math.sin(t * 2.2));
     starGlow.material.opacity = 0.75 + 0.25 * (1 - u);
   }
 
-  // —— 生长 3.1~9.5s：和自转重叠，粒子从星里落下时星还在转
-  if (t < 3.0) S.growth = 0;
-  else if (t < 9.5) S.growth = 1 - Math.pow(1 - clamp((t - 3.0) / 6.5, 0, 1), 1.7);
+  // —— 生长 1.8~5.8s：和自转重叠，粒子从星里落下时星还在转（4s 撒完，比旧版快 2.5s）
+  if (t < 1.8) S.growth = 0;
+  else if (t < 5.8) S.growth = 1 - Math.pow(1 - clamp((t - 1.8) / 4.0, 0, 1), 1.7);
   else S.growth = 1;
 
   uniforms.uGrowth.value = S.growth;
   trunkBase = smoothstep(0.86, 0.995, S.growth);
   trunkMat.opacity = trunkBase;
 
-  // —— 装饰物 9.55s 起逐个亮起
+  // —— 装饰物随生长逐个亮起（生长 1.8s 起，4s 撒完）
   // 挂件用和粒子一模一样的 delay 公式（d0 = 1 - 高度比例），
   // 这样它就是"跟着那一圈粒子一起浮出来"，而不是等树长完再统一冒出来。
   ornaments.forEach(o => {
@@ -1162,9 +1162,9 @@ function updateIntro(t) {
   GROUND_MAT.uniforms.uAppear.value = smoothstep(0.72, 0.98, S.growth) * 0.15;
   groundShadow.material.opacity = smoothstep(0.55, 0.95, S.growth) * 0.9;
 
-  // —— 礼物 10.6~11.5s
+  // —— 礼物 5.75~6.5s（随压缩后的时间线提前）
   gifts.forEach((g, i) => {
-    const st = 10.55 + i * 0.16;
+    const st = 5.75 + i * 0.09;
     const sp = clamp((t - st) / 0.5, 0, 1);
     g.scale.setScalar(sp <= 0 ? 0.001 : Math.max(0.001, easeOutBack(sp)));
     g.visible = sp > 0;
@@ -2106,7 +2106,7 @@ const fpsEl = $('fps');
 /* 动态渲染分辨率：双向自适应——跑不满 42 帧自动降，稳定 52+ 帧逐步升回，帧率与清晰度兼顾。
  * 降阈值 42 / 升阈值 52 之间留 10fps 滞回带，避免来回抖动；开场 12 秒不介入（入场本来就重）。 */
 const DPR_STEPS = [2.0, 1.5, 1.25, 1.0, 0.8];
-let dprLevel = 0, lowStreak = 0, hiStreak = 0, dprWarm = 24;   // 每 0.5s 评估一次 → 24 次为 12s
+let dprLevel = 0, lowStreak = 0, hiStreak = 0, dprWarm = 16;   // 每 0.5s 评估一次 → 16 次为 8s（开场 7s + 1s 余量）
 function applyDpr() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_STEPS[dprLevel]));
   console.log('[perf] 渲染分辨率调整为 ' + DPR_STEPS[dprLevel] + 'x');
