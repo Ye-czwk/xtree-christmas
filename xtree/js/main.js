@@ -61,7 +61,7 @@ const CAM = {
   xBias: -0.10, yBias: -0.050,          // 树形态：树在画面 55% 的构图偏移
   xBiasCloud: -0.02, yBiasCloud: -0.01, // 云形态：收回近中央（云球大，偏太多会出画）
 };
-const INTRO_DUR = 7;
+const INTRO_DUR = 7.8;
 
 /* ------------------------------------------------------------
  * 1. 工具
@@ -1096,19 +1096,19 @@ function resetStarCurve() {
   starCurve = new THREE.QuadraticBezierCurve3(start, mid, top);
 }
 
-// 从起飞到收尾是一条连续的缓出曲线，6.0s 时正好 6π（回到正面，切换无跳变）
+// 从起飞到收尾是一条连续的缓出曲线，6.0s 时正好 4π（2 圈，回到正面，切换无跳变）
 function introSpin(t) {
-  const u = clamp((t - 0.7) / 5.3, 0, 1);
-  return Math.PI * 6 * (1 - Math.pow(1 - u, 3));
+  const u = clamp((t - 0.8) / 5.2, 0, 1);
+  return Math.PI * 4 * (1 - Math.pow(1 - u, 3));
 }
 
 function updateIntro(t) {
   // —— 背景亮起 0~0.8s
-  bgEl.style.opacity = smoothstep(0, 0.8, t).toFixed(3);
+  bgEl.style.opacity = smoothstep(0, 1.0, t).toFixed(3);
 
-  // —— 镜头轻微推进，6.5s 前回到 14
+  // —— 镜头轻微推进，4.8s 回到 14（贯穿整个生长过程）
   if (t < 6.5) {
-    const e = easeInOutCubic(clamp(t / 1.4, 0, 1));
+    const e = easeInOutCubic(clamp(t / 4.8, 0, 1));
     camDist = lerp(15.2, CAM.distTree, e);
   } else {
     camDist = CAM.distTree;
@@ -1162,9 +1162,9 @@ function updateIntro(t) {
   GROUND_MAT.uniforms.uAppear.value = smoothstep(0.72, 0.98, S.growth) * 0.15;
   groundShadow.material.opacity = smoothstep(0.55, 0.95, S.growth) * 0.9;
 
-  // —— 礼物 5.75~6.5s（随压缩后的时间线提前）
+  // —— 礼物 5.9~6.8s（起点放宽、间隔回到 0.12）
   gifts.forEach((g, i) => {
-    const st = 5.75 + i * 0.09;
+    const st = 5.9 + i * 0.12;
     const sp = clamp((t - st) / 0.5, 0, 1);
     g.scale.setScalar(sp <= 0 ? 0.001 : Math.max(0.001, easeOutBack(sp)));
     g.visible = sp > 0;
